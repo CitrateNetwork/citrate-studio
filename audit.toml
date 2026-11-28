@@ -20,38 +20,35 @@
 # still listed below is either build-time-only or confined to the optional
 # `core-live` tree; each carries its reachability + tracker.
 ignore = [
-    # ── DEFAULT graph, but BUILD-TIME only (not reachable by any runtime input) ──
-    # quick-xml <0.40 — RUSTSEC-2026-0195 (namespace-decl memory exhaustion) and
+    # ── DEFAULT graph, TRUSTED input only (no runtime/attacker input reaches it) ──
+    # quick-xml <0.41 — RUSTSEC-2026-0195 (namespace-decl memory exhaustion) and
     # RUSTSEC-2026-0194 (quadratic duplicate-attribute check). Both are DoS on a
-    # parser fed a crafted document. In this crate quick-xml is pulled ONLY by
-    # `wayland-scanner` (a proc-macro) to parse the TRUSTED, in-tree Wayland
-    # protocol XML at BUILD time — studio never feeds it runtime/attacker input.
-    # It is also `^0.39`-pinned by wayland-scanner, so 0.40 cannot be selected
-    # without bumping the winit/Slint backend. Not runtime-reachable ⇒ ignored.
+    # parser fed a crafted document.
+    # 2026-11-28: the `wayland-scanner` path was CLOSED by bumping it 0.31.10 → 0.31.11
+    # (quick-xml 0.41, patched). The one remaining 0.39 copy is pulled by `zbus_xml` 5
+    # (Slint → accesskit_unix → atspi-common → zbus-lockstep), which parses the
+    # TRUSTED AT-SPI D-Bus interface XML shipped inside those crates; studio never feeds
+    # it runtime or attacker input. zbus_xml 5 hard-pins `^0.39`; the fix is zbus_xml 6,
+    # which needs a newer atspi/accesskit than Slint 1.18 selects. No compatible fixed
+    # version ⇒ ignored. Tracked in CitrateNetwork/citrate-studio#7; REVIEW BY 2026-12-31.
     "RUSTSEC-2026-0194",
     "RUSTSEC-2026-0195",
 
     # ── OPTIONAL `core-live` tree ONLY — NOT compiled in the shipping build ──
     # The default release binary builds with no `--features`, so none of these is
-    # present in a shipped artifact. Their real owner is `citrate-agent-runtime`
-    # (the sibling that vendors wasmtime + the chain crates); escalate the version
-    # constraints there. Tracked here so the default gate is green + documented.
-    # RUSTSEC-2025-0055 — tracing-subscriber <0.3.20 ANSI/log injection (Low).
+    # present in a shipped artifact.
+    # 2026-11-28: the wasmtime advisories (RUSTSEC-2026-0269/0188/0222/0182 and the
+    # later 0314..0587 series), h2 RUSTSEC-2026-0258 and ruint RUSTSEC-2026-0220
+    # were CLOSED by upgrades, not ignored: agent-runtime re-pinned to 35f545a
+    # (wasmtime 49.0.7), studio's own wasmtime 45 -> 49.0.7, h2 0.4.21, ruint 1.21.1.
+    # RUSTSEC-2025-0055 — tracing-subscriber 0.2.25 ANSI/log injection (Low). The fix
+    #   is 0.3.20; the 0.2 line is pulled by ark-relations 0.4 (citrate-chain). core-live.
     "RUSTSEC-2025-0055",
-    # RUSTSEC-2026-0269 — wasmtime 45 filesystem-sandbox escape (trailing slashes),
-    #   CVSS 8.8. HIGH-priority for agent-runtime: it is the WASM sandbox meant to
-    #   contain a capsule. Bump wasmtime there per the advisory. core-live only.
-    "RUSTSEC-2026-0269",
-    # RUSTSEC-2026-0188 — wasmtime-wasi hardlink/rename FilePerms bypass. core-live.
-    "RUSTSEC-2026-0188",
-    # RUSTSEC-2026-0222 — wasmtime type indices mixed across engines. core-live.
-    "RUSTSEC-2026-0222",
-    # RUSTSEC-2026-0182 — wasmtime-wasi fd_renumber leak. core-live.
-    "RUSTSEC-2026-0182",
-    # RUSTSEC-2026-0258 — h2 unbounded empty DATA frames (DoS). core-live.
-    "RUSTSEC-2026-0258",
-    # RUSTSEC-2026-0220 — ruint Uint shift overflow flags/truncation. core-live.
-    "RUSTSEC-2026-0220",
+    # RUSTSEC-2026-0387 — crypto-bigint 0.5.5 timing variability. Fixed only in 0.7.6,
+    #   which needs the k256 0.14 / elliptic-curve 0.14 line in citrate-chain
+    #   (k256 0.13 -> bip32 -> citrate-wallet-core). Owner: citrate-chain. core-live.
+    #   Added 2026-11-28; tracked in CitrateNetwork/citrate-studio#7; REVIEW BY 2026-12-31.
+    "RUSTSEC-2026-0387",
 ]
 
 # Informational "unmaintained" warnings (NOT vulnerabilities; cargo-audit treats
@@ -66,3 +63,9 @@ ignore = [
 #                                    sctk-adwaita 0.10 → ab_glyph); review by 2026-12-31
 #                                    (see deny.toml). RUSTSEC-2026-0206 rustybuzz was
 #                                    CLOSED 2026-09-24 by the Slint 1.16 → 1.18 bump.
+#   2026-11-28 (citrate-studio#7, REVIEW BY 2026-12-31; no fixed release exists):
+#   RUSTSEC-2026-0370 zvariant      — keyring 2 → zbus 3, and Slint accesskit → zbus 5
+#   RUSTSEC-2026-0371 zbus_names    — same paths
+#   RUSTSEC-2026-0372 zvariant_derive — same paths
+#   RUSTSEC-2026-0543 chrono        — i-slint-core 1.18
+#   RUSTSEC-2026-0441 pin-utils     — spin_on in slint-build / slint-macros (build-time)

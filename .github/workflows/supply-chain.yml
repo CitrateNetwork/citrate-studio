@@ -41,12 +41,7 @@ jobs:
             --ignore RUSTSEC-2025-0055 \
             --ignore RUSTSEC-2026-0194 \
             --ignore RUSTSEC-2026-0195 \
-            --ignore RUSTSEC-2026-0258 \
-            --ignore RUSTSEC-2026-0220 \
-            --ignore RUSTSEC-2026-0222 \
-            --ignore RUSTSEC-2026-0269 \
-            --ignore RUSTSEC-2026-0182 \
-            --ignore RUSTSEC-2026-0188
+            --ignore RUSTSEC-2026-0387
 
   cargo-deny:
     name: cargo deny (licenses + advisories + bans + sources)
@@ -57,7 +52,7 @@ jobs:
     env:
       # Bump when studio's Cargo.lock pins a new chain rev; keep this agent-runtime rev's
       # own lock in sync with that chain rev (its lock must pin the same chain commit).
-      AGENT_RUNTIME_REV: 000422aa1fd73a1b969a01dcf2af526652d4d04b
+      AGENT_RUNTIME_REV: 35f545a35429f19c51a4f873d64dd818ec0b3fd7
       # cargo's built-in git backend (libgit2/libssh2) does NOT read ~/.ssh/config host
       # aliases, so it can't resolve `github-citrate-chain`. Force the system `git` CLI,
       # which honours the alias + IdentityFile configured above (same one the clone step uses).
