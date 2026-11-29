@@ -19,8 +19,25 @@ on:
 jobs:
   visual:
     runs-on: macos-latest
+    env:
+      # Same pin as supply-chain.yml (bump both together, with studio's Cargo.lock chain rev).
+      AGENT_RUNTIME_REV: 35f545a35429f19c51a4f873d64dd818ec0b3fd7
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # The optional `core-live` path dep, ../citrate-agent-runtime/agent/core, must exist for
+      # cargo to load the manifest even when the feature is off ("failed to load manifest for
+      # dependency `citrate-agent-core`"), so every build failed. citrate-agent-runtime is public:
+      # a plain HTTPS clone at the pinned rev, no deploy key. `actions/checkout` cannot write
+      # outside the workspace, so clone to the sibling path the dep resolves to.
+      - name: Check out the agent-runtime sibling (path dep)
+        run: |
+          set -euo pipefail
+          dest="$GITHUB_WORKSPACE/../citrate-agent-runtime"
+          git init -q "$dest"
+          git -C "$dest" fetch -q --depth 1 https://github.com/CitrateNetwork/citrate-agent-runtime.git "$AGENT_RUNTIME_REV"
+          git -C "$dest" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$dest" rev-parse HEAD)" = "$AGENT_RUNTIME_REV"
+          test -f "$dest/agent/core/Cargo.toml"
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
           toolchain: stable
