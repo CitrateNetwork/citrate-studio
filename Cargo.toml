@@ -55,7 +55,7 @@ zeroize = { version = "1.8", features = ["zeroize_derive"] }
 hmac = "0.12"
 
 # STUDIO-3 — the real runtime core, behind the `core-live` feature (off by
-# default). Pulls wasmtime 45 + an SSH-sourced citrate-wallet-core (rev cached
+# default). Pulls wasmtime 49 + an SSH-sourced citrate-wallet-core (rev cached
 # locally), so it stays optional while the integration matures subsystem by
 # subsystem. When all subsystems are live, `core-live` becomes default and the
 # in-process model is deleted.
@@ -63,7 +63,7 @@ citrate-agent-core = { path = "../citrate-agent-runtime/agent/core", optional = 
 # STUDIO-6 — drive the real async ApprovalQueue + real capsule dispatch.
 # Both are already in the lock via agent-core, so these add no build cost.
 tokio = { version = "1", features = ["rt-multi-thread", "time"], optional = true }
-wasmtime = { version = "45", features = ["component-model"], optional = true }
+wasmtime = { version = "49.0.7", features = ["component-model"], optional = true }
 
 [features]
 core-live = ["dep:citrate-agent-core", "dep:tokio", "dep:wasmtime"]
