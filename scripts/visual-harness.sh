@@ -69,6 +69,18 @@ for spec in "${SPECS[@]}"; do
   printf '  ✓ %s\n' "$name"
 done
 
+# Two surfaces rendering byte-identical images means a seed, overlay or env switch did not take
+# effect (2026-11-29: SEED=done rendered the gate surface and TAMPER=1 the idle one). Refuse that
+# in every mode, so a broken seed can neither pass the check nor become a baseline.
+dups="$(cd "$OUT" && shasum -a 256 ./*.png | awk '{print $1}' | sort | uniq -d)"
+if [[ -n "$dups" ]]; then
+  for h in $dups; do
+    names="$(cd "$OUT" && shasum -a 256 ./*.png | awk -v h="$h" '$1==h {sub("^./","",$2); print $2}' | tr '\n' ' ')"
+    echo "  ✗ identical renders (a seed or overlay did not take effect): $names"
+  done
+  exit 1
+fi
+
 python3 scripts/gallery.py "$OUT" "${SPECS[@]}"
 echo "▸ gallery → $OUT/index.html"
 
