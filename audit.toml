@@ -49,6 +49,15 @@ ignore = [
     #   (k256 0.13 -> bip32 -> citrate-wallet-core). Owner: citrate-chain. core-live.
     #   Added 2026-11-28; tracked in CitrateNetwork/citrate-studio#7; REVIEW BY 2026-12-31.
     "RUSTSEC-2026-0387",
+    # RUSTSEC-2026-0620 — curve25519-dalek 4.1.3, scalar multiplication bug in the AVX-512
+    #   (IFMA) backend, fixed in 5.1.0. Only user: ed25519-dalek 2.2.0, via citrate-agent-core
+    #   and citrate-chain's wallet-core/consensus. core-live. 5.1.0 needs ed25519-dalek 3, which
+    #   citrate-chain and citrate-agent-runtime at the pinned revs have not taken. In 4.x the
+    #   backend compiles only under the crate's nightly cfg; this repo builds on stable.
+    #   Guarded in supply-chain.yml by scripts/ci/check_dalek_avx512.py (text) and
+    #   scripts/ci/probe_dalek_backend.py (built rlib). Added 2026-11-29; tracked in
+    #   CitrateNetwork/citrate-studio#12; EXPIRES 2027-02-28 (the guard fails after it).
+    "RUSTSEC-2026-0620",
 ]
 
 # Informational "unmaintained" warnings (NOT vulnerabilities; cargo-audit treats
