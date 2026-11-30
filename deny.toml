@@ -98,6 +98,7 @@ ignore = [
     # CLOSED by upgrades (agent-runtime 35f545a / wasmtime 49.0.7, h2 0.4.21, ruint 1.21.1).
     "RUSTSEC-2025-0055", # tracing-subscriber 0.2 ANSI/log injection (Low) — via ark-relations (citrate-chain)
     "RUSTSEC-2026-0387", # crypto-bigint 0.5.5 timing — fix needs k256 0.14 in citrate-chain; citrate-studio#7, REVIEW BY 2026-12-31
+    "RUSTSEC-2026-0620", # curve25519-dalek 4.1.3 AVX-512 IFMA backend (core-live only, not compiled on stable); guard + probe in supply-chain.yml; citrate-studio#12, EXPIRES 2027-02-28
 
     # STUDIO-19 / audit F-7: the 6 transitive UNMAINTAINED advisories below are
     # informational (cargo-audit treats them as non-failing warnings). With
