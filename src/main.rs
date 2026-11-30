@@ -612,6 +612,18 @@ fn dispatch_completions(s: &mut RunState) {
     s.just_completed.clear();
 }
 
+/// The Medium card's "Approve" intent. ST-B-004: a Medium gate is OneOf, so a single
+/// non-proposer approval releases it. It routes through the SAME policy seam as High
+/// (apply_sign -> apply_resume), so the run only advances when the core's quorum is
+/// satisfied; it does not just dismiss the card.
+fn apply_medium_approve(s: &mut RunState, id: &str) {
+    if s.pending.as_deref() == Some(id) {
+        apply_sign(s, "Reviewer");
+        apply_resume(s);
+    }
+    s.medium.retain(|x| x != id);
+}
+
 /// The dock "Resume" intent — approve the pending gate and continue the run.
 /// Fail-closed on the core's decision (STUDIO-15 / audit F-1): the gate advances only when
 /// `quorum_met()` (→ `policy::quorum_satisfied`, the real core under `core-live`) returns
@@ -1366,15 +1378,21 @@ fn pending_gate(s: &RunState) -> Option<String> {
     s.clip(id).map(|c| c.gate.to_string())
 }
 
-/// Seed helper: reach quorum on the pending gate through the real sign intent (a
-/// non-conflicting pair), then advance through apply_resume, the sole quorum-guarded
-/// writer of `approved`. Never writes `approved` directly. Returns false when quorum is
-/// unreachable (no enrolled signers), so the seed stops rather than spins.
+/// Seed helper: resolve the pending gate through the operator's own intents. A Medium
+/// gate takes the Medium card's Approve (apply_medium_approve); a High gate takes the
+/// dock's sign intent for a non-conflicting pair, then apply_resume, the sole
+/// quorum-guarded writer of `approved`. Never writes `approved` directly. Returns false
+/// when quorum is unreachable (no enrolled signers), so the seed stops rather than spins.
 #[cfg(debug_assertions)]
 fn seed_resolve_gate(s: &mut RunState) -> bool {
-    apply_sign(s, "Reviewer");
-    apply_sign(s, "ComplianceOfficer");
-    apply_resume(s);
+    if pending_gate(s).as_deref() == Some("medium") {
+        let id = s.pending.clone().unwrap_or_default();
+        apply_medium_approve(s, &id);
+    } else {
+        apply_sign(s, "Reviewer");
+        apply_sign(s, "ComplianceOfficer");
+        apply_resume(s);
+    }
     s.status == "running"
 }
 
@@ -1477,17 +1495,7 @@ fn main() -> Result<(), slint::PlatformError> {
         apply_sign(&mut st.borrow_mut(), role.as_ref());
     });
     on!(on_medium_approve, |st: &Rc<RefCell<RunState>>, id: &SharedString| {
-        // ST-B-004: a Medium gate is OneOf — a single non-proposer approval releases
-        // it. Route through the SAME policy seam as High (apply_sign → apply_resume),
-        // so the run only advances when the core's quorum is satisfied; do not just
-        // dismiss the card.
-        let mut s = st.borrow_mut();
-        let id = id.to_string();
-        if s.pending.as_deref() == Some(id.as_str()) {
-            apply_sign(&mut s, "Reviewer");
-            apply_resume(&mut s);
-        }
-        s.medium.retain(|x| x != &id);
+        apply_medium_approve(&mut st.borrow_mut(), id.as_ref());
     });
     on!(on_medium_reject, |st: &Rc<RefCell<RunState>>, id: &SharedString| {
         // ST-B-004: Reject is a DISTINCT action from Approve — it records the decision
@@ -2752,6 +2760,7 @@ mod tests {
         assert_eq!(s.status, "paused");
         assert_eq!(s.pending.as_deref(), Some("c3"), "paused at the High gate, not Medium c2");
         assert!(s.approved.contains(&"c2".to_string()), "c2 approved through quorum");
+        assert!(s.medium.is_empty(), "the approved Medium card leaves the dock");
         assert!(s.signatures.is_empty(), "the High gate opens with no signatures");
     }
 
