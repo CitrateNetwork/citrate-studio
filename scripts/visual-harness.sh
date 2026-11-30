@@ -56,10 +56,15 @@ SPECS=(
   "14-settings-runtime|CITRATE_STUDIO_OVERLAY=settings CITRATE_STUDIO_SECTION=runtime"
   "15-settings-policy|CITRATE_STUDIO_OVERLAY=settings CITRATE_STUDIO_SECTION=policy CITRATE_STUDIO_CHAIN=1"
   "16-settings-account|CITRATE_STUDIO_OVERLAY=settings CITRATE_STUDIO_SECTION=account CITRATE_STUDIO_SIGNEDIN=$WALLET CITRATE_STUDIO_KYC=verified"
-  "17-scrubber-tampered|CITRATE_STUDIO_TAMPER=1"
   "18-onboarding|CITRATE_STUDIO_VIEW=onboard CITRATE_STUDIO_WS=beginner"
   "19-beginner-chat|CITRATE_STUDIO_WS=beginner"
 )
+# The tampered-chain verdict comes from the real AuditChain (core-live). The default build
+# reports "not verified, no runtime" whatever TAMPER says (ST-B-018), so that surface equals
+# the idle one; it is captured only in a core-live run (citrate-studio#11).
+if [[ "${STUDIO_CORE_LIVE:-}" == "1" ]]; then
+  SPECS+=("17-scrubber-tampered|CITRATE_STUDIO_TAMPER=1")
+fi
 
 echo "▸ capturing ${#SPECS[@]} surfaces…"
 for spec in "${SPECS[@]}"; do
@@ -68,6 +73,18 @@ for spec in "${SPECS[@]}"; do
   env $RUNENV $vars CITRATE_STUDIO_SHOT="$OUT/$name.png" "$BIN" >/dev/null 2>&1
   printf '  ✓ %s\n' "$name"
 done
+
+# Two surfaces rendering byte-identical images means a seed, overlay or env switch did not take
+# effect (2026-11-29: SEED=done rendered the gate surface and TAMPER=1 the idle one). Refuse that
+# in every mode, so a broken seed can neither pass the check nor become a baseline.
+dups="$(cd "$OUT" && shasum -a 256 ./*.png | awk '{print $1}' | sort | uniq -d)"
+if [[ -n "$dups" ]]; then
+  for h in $dups; do
+    names="$(cd "$OUT" && shasum -a 256 ./*.png | awk -v h="$h" '$1==h {sub("^./","",$2); print $2}' | tr '\n' ' ')"
+    echo "  ✗ identical renders (a seed or overlay did not take effect): $names"
+  done
+  exit 1
+fi
 
 python3 scripts/gallery.py "$OUT" "${SPECS[@]}"
 echo "▸ gallery → $OUT/index.html"

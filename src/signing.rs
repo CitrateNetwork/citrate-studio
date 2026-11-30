@@ -392,8 +392,9 @@ impl Roster {
 
     /// Seed the five demo signers with real generated FileBacked keypairs, so the approval
     /// flow works with real crypto out of the box. Dev/test only (audit F-3): a shipping build
-    /// seeds nothing — see `load_or_seed`.
-    #[cfg(any(test, feature = "dev-filebacked"))]
+    /// seeds nothing — see `load_or_seed`. Debug builds also compile it for the headless
+    /// screenshot seeds, which hold it in memory only (citrate-studio#11).
+    #[cfg(any(test, debug_assertions, feature = "dev-filebacked"))]
     pub fn seed_demo() -> Roster {
         let mut r = Roster::default();
         for (role, name) in [
