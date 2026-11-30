@@ -56,10 +56,15 @@ SPECS=(
   "14-settings-runtime|CITRATE_STUDIO_OVERLAY=settings CITRATE_STUDIO_SECTION=runtime"
   "15-settings-policy|CITRATE_STUDIO_OVERLAY=settings CITRATE_STUDIO_SECTION=policy CITRATE_STUDIO_CHAIN=1"
   "16-settings-account|CITRATE_STUDIO_OVERLAY=settings CITRATE_STUDIO_SECTION=account CITRATE_STUDIO_SIGNEDIN=$WALLET CITRATE_STUDIO_KYC=verified"
-  "17-scrubber-tampered|CITRATE_STUDIO_TAMPER=1"
   "18-onboarding|CITRATE_STUDIO_VIEW=onboard CITRATE_STUDIO_WS=beginner"
   "19-beginner-chat|CITRATE_STUDIO_WS=beginner"
 )
+# The tampered-chain verdict comes from the real AuditChain (core-live). The default build
+# reports "not verified, no runtime" whatever TAMPER says (ST-B-018), so that surface equals
+# the idle one; it is captured only in a core-live run (citrate-studio#11).
+if [[ "${STUDIO_CORE_LIVE:-}" == "1" ]]; then
+  SPECS+=("17-scrubber-tampered|CITRATE_STUDIO_TAMPER=1")
+fi
 
 echo "▸ capturing ${#SPECS[@]} surfaces…"
 for spec in "${SPECS[@]}"; do

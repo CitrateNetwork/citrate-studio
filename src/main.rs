@@ -1310,23 +1310,29 @@ fn seed_catalog(ui: &StudioWindow) {
 fn apply_seed(st: &Rc<RefCell<RunState>>, seed: &str) {
     let mut s = st.borrow_mut();
     match seed {
-        // a few ticks in — first auto clip dispatched.
+        // a few ticks in: c1 (auto, 0-8) mid-run, before the first gate. Since Medium
+        // clips gate too (ST-B-004), 20 ticks (12.4) stopped at c2's gate @8, the same
+        // surface as "gate" (citrate-studio#11).
         "running" => {
             s.status = "running".into();
-            for _ in 0..20 {
-                if s.status != "running" {
-                    break;
-                }
+            while s.status == "running" && s.playhead + SPEED < 8.0 {
                 s.tick();
                 dispatch_completions(&mut s);
             }
         }
-        // run to the High gate pause (c1/c2 dispatched, c3 awaiting quorum).
+        // run to the High gate pause (c1/c2 dispatched, c3 awaiting quorum). The Medium
+        // gate c2 on the way is approved through the real sign + resume intents.
         "gate" => {
             s.status = "running".into();
             for _ in 0..400 {
-                if s.status != "running" {
-                    break;
+                match s.status.as_str() {
+                    "running" => {}
+                    "paused" if pending_gate(&s).as_deref() == Some("medium") => {
+                        if !seed_resolve_gate(&mut s) {
+                            break;
+                        }
+                    }
+                    _ => break,
                 }
                 s.tick();
                 dispatch_completions(&mut s);
@@ -1339,16 +1345,7 @@ fn apply_seed(st: &Rc<RefCell<RunState>>, seed: &str) {
                 match s.status.as_str() {
                     "running" => {}
                     "paused" => {
-                        // Reach quorum through the real sign intent (a
-                        // non-conflicting High pair), then advance through
-                        // apply_resume — the sole quorum-guarded writer of
-                        // `approved`. Never write `approved` directly here.
-                        apply_sign(&mut s, "Reviewer");
-                        apply_sign(&mut s, "ComplianceOfficer");
-                        apply_resume(&mut s);
-                        if s.status != "running" {
-                            // quorum unreachable (no enrolled signers) — stop
-                            // rather than spin; the seed simply can't advance.
+                        if !seed_resolve_gate(&mut s) {
                             break;
                         }
                     }
@@ -1360,6 +1357,25 @@ fn apply_seed(st: &Rc<RefCell<RunState>>, seed: &str) {
         }
         _ => {}
     }
+}
+
+/// The gate tier ("medium", "high", ...) of the pending clip, if any.
+#[cfg(debug_assertions)]
+fn pending_gate(s: &RunState) -> Option<String> {
+    let id = s.pending.as_ref()?;
+    s.clip(id).map(|c| c.gate.to_string())
+}
+
+/// Seed helper: reach quorum on the pending gate through the real sign intent (a
+/// non-conflicting pair), then advance through apply_resume, the sole quorum-guarded
+/// writer of `approved`. Never writes `approved` directly. Returns false when quorum is
+/// unreachable (no enrolled signers), so the seed stops rather than spins.
+#[cfg(debug_assertions)]
+fn seed_resolve_gate(s: &mut RunState) -> bool {
+    apply_sign(s, "Reviewer");
+    apply_sign(s, "ComplianceOfficer");
+    apply_resume(s);
+    s.status == "running"
 }
 
 fn main() -> Result<(), slint::PlatformError> {
@@ -1984,10 +2000,19 @@ fn headless_shot() -> Result<(), slint::PlatformError> {
     let ui = StudioWindow::new()?;
     window.set_size(slint::PhysicalSize::new(w, h));
     seed_catalog(&ui);
-    let st = new_state();
-    if let Ok(seed) = std::env::var("CITRATE_STUDIO_SEED") {
-        apply_seed(&st, &seed);
-    }
+    // A run seed needs enrolled signers to cross a gate. Since STUDIO-17 a fresh
+    // profile seeds no roster, so a seeded shot uses the in-memory demo roster (never
+    // written to disk; debug builds only), the same one the seed unit tests use
+    // (citrate-studio#11).
+    let st = match std::env::var("CITRATE_STUDIO_SEED") {
+        Ok(seed) => {
+            let st = new_state_with(signing::Roster::seed_demo());
+            st.borrow_mut().cfg = config::load().unwrap_or_default();
+            apply_seed(&st, &seed);
+            st
+        }
+        Err(_) => new_state(),
+    };
     if let Ok(sel) = std::env::var("CITRATE_STUDIO_SELECT") {
         if let Some(c) = st.borrow().clip(&sel) {
             let app = ui.global::<AppState>();
@@ -2705,6 +2730,41 @@ mod tests {
         // Quorum was genuinely reached (two non-conflicting High signers),
         // proving the advance was the guarded writer's, not a fabricated one.
         assert!(s.approved.iter().any(|id| id == "c3"));
+    }
+
+    // citrate-studio#11: each screenshot seed reaches its own state. "running" stops
+    // before the first gate (Medium c2 @8, ST-B-004), and "gate" crosses c2 through the
+    // real sign + resume intents and pauses at the High gate c3.
+    #[cfg(not(feature = "core-live"))]
+    #[test]
+    fn apply_seed_running_and_gate_reach_distinct_states() {
+        let st = new_state_with(signing::Roster::seed_demo());
+        apply_seed(&st, "running");
+        {
+            let s = st.borrow();
+            assert_eq!(s.status, "running", "running seed stays mid-run");
+            assert!(s.pending.is_none(), "no gate pending yet");
+            assert!(s.playhead > 0.0 && s.playhead < 8.0, "c1 mid-run ({})", s.playhead);
+        }
+        let st = new_state_with(signing::Roster::seed_demo());
+        apply_seed(&st, "gate");
+        let s = st.borrow();
+        assert_eq!(s.status, "paused");
+        assert_eq!(s.pending.as_deref(), Some("c3"), "paused at the High gate, not Medium c2");
+        assert!(s.approved.contains(&"c2".to_string()), "c2 approved through quorum");
+        assert!(s.signatures.is_empty(), "the High gate opens with no signatures");
+    }
+
+    // The gate seed with no enrolled signers stops at the Medium gate: it never
+    // fabricates an approval.
+    #[cfg(not(feature = "core-live"))]
+    #[test]
+    fn apply_seed_gate_cannot_cross_medium_without_enrolled_signers() {
+        let st = new_state_with(signing::Roster::default());
+        apply_seed(&st, "gate");
+        let s = st.borrow();
+        assert_eq!(s.pending.as_deref(), Some("c2"));
+        assert!(s.approved.is_empty(), "no enrolled signers => nothing approved");
     }
 
     // ST-B-019: a pending High gate with NO enrolled signers can never be
