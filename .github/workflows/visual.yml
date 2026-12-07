@@ -21,7 +21,7 @@ jobs:
     runs-on: macos-latest
     env:
       # Same pin as supply-chain.yml (bump both together, with studio's Cargo.lock chain rev).
-      AGENT_RUNTIME_REV: 35f545a35429f19c51a4f873d64dd818ec0b3fd7
+      AGENT_RUNTIME_REV: 26a67ecde3eb188b1bb675a630b09dd4d6811401
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # The optional `core-live` path dep, ../citrate-agent-runtime/agent/core, must exist for

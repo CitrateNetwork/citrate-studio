@@ -63,7 +63,7 @@ jobs:
     env:
       LOCAL_CI_PLATFORMS: linux
       # Same pin as cargo-deny below and visual.yml (bump together with Cargo.lock's chain rev).
-      AGENT_RUNTIME_REV: 35f545a35429f19c51a4f873d64dd818ec0b3fd7
+      AGENT_RUNTIME_REV: 26a67ecde3eb188b1bb675a630b09dd4d6811401
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -93,7 +93,7 @@ jobs:
     env:
       # Bump when studio's Cargo.lock pins a new chain rev; keep this agent-runtime rev's
       # own lock in sync with that chain rev (its lock must pin the same chain commit).
-      AGENT_RUNTIME_REV: 35f545a35429f19c51a4f873d64dd818ec0b3fd7
+      AGENT_RUNTIME_REV: 26a67ecde3eb188b1bb675a630b09dd4d6811401
       # cargo's built-in git backend (libgit2/libssh2) does NOT read ~/.ssh/config host
       # aliases, so it can't resolve `github-citrate-chain`. Force the system `git` CLI,
       # which honours the alias + IdentityFile configured above (same one the clone step uses).
