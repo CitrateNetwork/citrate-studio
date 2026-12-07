@@ -343,10 +343,10 @@ mod tests {
         let rv = roster.signer_for("Reviewer").unwrap();
         let co = roster.signer_for("ComplianceOfficer").unwrap();
         // One signature: not enough. (secret is Zeroizing<[u8;32]> — deref to the seed.)
-        assert!(!lq.sign("c3", *rv.secret.as_ref().unwrap(), "Reviewer").unwrap(), "1 of 2");
+        assert!(!lq.sign("c3", **rv.secret.as_ref().unwrap(), "Reviewer").unwrap(), "1 of 2");
         assert_eq!(lq.signature_count("c3"), 1);
         // Two: quorum met through the REAL ApprovalQueue.
-        assert!(lq.sign("c3", *co.secret.as_ref().unwrap(), "ComplianceOfficer").unwrap(), "quorum met end-to-end");
+        assert!(lq.sign("c3", **co.secret.as_ref().unwrap(), "ComplianceOfficer").unwrap(), "quorum met end-to-end");
     }
 
     #[test]
@@ -495,6 +495,8 @@ pub mod doctor {
             audit_chain_path: Some(path.clone()),
             approval_queue: None,
             break_glass: None,
+            // agent-core's own default (doctor::mod): no pinned audit head to compare against.
+            expected_audit_head: None,
         };
         let checks: Vec<Box<dyn Check>> = vec![
             Box::new(AuditChainIntegrityCheck),
